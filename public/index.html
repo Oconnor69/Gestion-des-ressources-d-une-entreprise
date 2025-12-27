@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Employés</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden {
+            display: none;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        #pagination {
+            margin-left: 400px;
+        }
+        h1{
+            position: relative;
+            top: 60px;
+        }
+    </style>
+    <script>
+        let currentMatricule = null;
+        let currentPage = 1;
+        const itemsPerPage = 5;
+
+        function showAddForm() {
+            document.getElementById('employe-list').classList.add('hidden');
+            document.getElementById('edit-employe-section').classList.add('hidden');
+            document.getElementById('add-employe-section').classList.remove('hidden');
+        }
+
+        function showEmployeList() {
+            document.getElementById('add-employe-section').classList.add('hidden');
+            document.getElementById('edit-employe-section').classList.add('hidden');
+            document.getElementById('employe-list').classList.remove('hidden');
+            fetchEmployes();
+        }
+
+        function showEditForm() {
+            document.getElementById('employe-list').classList.add('hidden');
+            document.getElementById('add-employe-section').classList.add('hidden');
+            document.getElementById('edit-employe-section').classList.remove('hidden');
+        }
+
+        async function fetchEmployes(minSalary = null, sortOrder = 'asc', page = 1) {
+            const response = await fetch('/employe');
+            const employes = await response.json();
+
+            const responseDepartements = await fetch('/departement');
+            const departements = await responseDepartements.json();
+            const departementMap = departements.reduce((map, dep) => {
+                map[dep.id] = dep.nom;
+                return map;
+            }, {});
+
+            const filteredEmployes = minSalary
+                ? employes.filter(emp => emp.salaire >= minSalary)
+                : employes;
+
+            const sortedEmployes = filteredEmployes.sort((a, b) => {
+                if (sortOrder === 'asc') {
+                    return a.salaire - b.salaire;
+                } else {
+                    return b.salaire - a.salaire;
+                }
+            });
+
+            const startIndex = (page - 1) * itemsPerPage;
+            const paginatedEmployes = sortedEmployes.slice(startIndex, startIndex + itemsPerPage);
+
+            const tbody = document.getElementById('employe-table-body');
+            tbody.innerHTML = '';
+
+            paginatedEmployes.forEach(emp => {
+                const departementNom = departementMap[emp.departementId] || 'Non assigné';
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-300 px-4 py-2">${emp.matricule}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.nom}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.prenom}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.fonction || ''}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.salaire}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.age || ''}</td>
+                    <td class="border border-gray-300 px-4 py-2">${emp.adresse?.ville || ''}</td>
+                    <td class="border border-gray-300 px-4 py-2">${departementNom}</td>
+                    <td class="border border-gray-300 px-4 py-2">
+                        <button onclick="editEmploye(${emp.matricule})" class="bg-yellow-500 text-white px-2 py-1 rounded-lg hover:bg-yellow-600">Modifier</button>
+                        <button onclick="deleteEmploye(${emp.matricule})" class="bg-red-500 text-white px-2 py-1 rounded-lg hover:bg-red-600">Supprimer</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            renderPagination(sortedEmployes.length);
+        }
+
+        function renderPagination(totalItems) {
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            const paginationDiv = document.getElementById('pagination');
+            paginationDiv.innerHTML = '';
+        
+            for (let i = 1; i <= totalPages; i++) {
+                const button = document.createElement('button');
+                button.textContent = i;
+                button.className = `pagination-button border border-blue-500 text-white-500 px-4 py-2 rounded-lg hover:bg-blue-50 ${
+                    i === currentPage ? 'bg-blue-500 text-white hover:text-black' : ''
+                }`;
+                button.addEventListener('click', () => {
+                    currentPage = i;
+                    fetchEmployes(null, 'asc', i); // Appel à fetchEmployes avec les bons paramètres
+                });
+                paginationDiv.appendChild(button);
+            }
+        }
+
+        async function deleteEmploye(matricule) {
+            const response = await fetch(`/employe/${matricule}`, {
+                method: 'DELETE',
+            });
+            if (response.ok) {
+                alert('Employé supprimé');
+                fetchEmployes();
+            } else {
+                alert('Erreur lors de la suppression');
+            }
+        }
+
+        async function addEmploye() {
+            const matricule = parseInt(document.getElementById('matricule').value);
+        
+            // Vérifier si le matricule existe déjà
+            const response = await fetch('/employe');
+            const employes = await response.json();
+            const matriculeExists = employes.some(emp => emp.matricule === matricule);
+        
+            if (matriculeExists) {
+                alert('Le matricule existe déjà. Veuillez en choisir un autre.');
+                return; // Arrêter l'exécution si le matricule existe déjà
+            }
+        
+            // Si le matricule n'existe pas, ajouter l'employé
+            const newEmploye = {
+                matricule: matricule,
+                nom: document.getElementById('nom').value,
+                prenom: document.getElementById('prenom').value,
+                fonction: document.getElementById('fonction').value,
+                salaire: parseFloat(document.getElementById('salaire').value),
+                age: parseInt(document.getElementById('age').value),
+                adresse: {
+                    ville: document.getElementById('ville').value
+                },
+                departementId: parseInt(document.getElementById('departementId').value)
+            };
+        
+            const addResponse = await fetch('/employe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newEmploye)
+            });
+        
+            if (addResponse.ok) {
+                alert('Employé ajouté avec succès.');
+                resetAddForm(); // Rafraîchir le formulaire
+                showEmployeList(); // Revenir à la liste des employés
+            } else {
+                alert('Erreur lors de l\'ajout de l\'employé.');
+            }
+        }
+        
+        function resetAddForm() {
+            document.getElementById('matricule').value = '';
+            document.getElementById('nom').value = '';
+            document.getElementById('prenom').value = '';
+            document.getElementById('fonction').value = '';
+            document.getElementById('salaire').value = '';
+            document.getElementById('age').value = '';
+            document.getElementById('ville').value = '';
+            document.getElementById('departementId').value = '';
+        }
+
+        async function editEmploye(matricule) {
+            currentMatricule = matricule;
+
+            const response = await fetch(`/employe/${matricule}`);
+            const employe = await response.json();
+
+            document.getElementById('edit-matricule').value = employe.matricule;
+            document.getElementById('edit-nom').value = employe.nom;
+            document.getElementById('edit-prenom').value = employe.prenom;
+            document.getElementById('edit-fonction').value = employe.fonction;
+            document.getElementById('edit-salaire').value = employe.salaire;
+            document.getElementById('edit-age').value = employe.age;
+            document.getElementById('edit-ville').value = employe.adresse?.ville || '';
+            await loadDepartementOptionsForEdit(employe.departementId);
+
+            showEditForm(); // Afficher le formulaire de modification
+        }
+
+        async function updateEmploye() {
+            const updatedEmploye = {
+                nom: document.getElementById('edit-nom').value,
+                prenom: document.getElementById('edit-prenom').value,
+                fonction: document.getElementById('edit-fonction').value,
+                salaire: parseFloat(document.getElementById('edit-salaire').value),
+                age: parseInt(document.getElementById('edit-age').value),
+                adresse: {
+                    ville: document.getElementById('edit-ville').value
+                },
+                departementId: parseInt(document.getElementById('edit-departement-select').value)
+            };
+
+            const response = await fetch(`/employe/${currentMatricule}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedEmploye)
+            });
+
+            if (response.ok) {
+                alert('Employé mis à jour');
+                showEmployeList(); // Revenir à la liste des employés après la mise à jour
+            } else {
+                alert('Erreur lors de la mise à jour');
+            }
+        }
+
+        async function loadDepartementOptions() {
+            try {
+                const response = await fetch('/departement');
+                const deps = await response.json();
+
+                const select = document.getElementById('departementId');
+                select.innerHTML = '<option value="">Sélectionnez un département</option>';
+
+                deps.forEach(dep => {
+                    const option = document.createElement('option');
+                    option.value = dep.id;
+                    option.textContent = dep.nom;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des départements:', error);
+            }
+        }
+
+        async function loadDepartementOptionsForEdit(selectedDepartementId) {
+            try {
+                const response = await fetch('/departement');
+                const departements = await response.json();
+                const select = document.getElementById('edit-departement-select');
+                select.innerHTML = '<option value="">Sélectionnez un département</option>';
+
+                departements.forEach(dep => {
+                    const option = document.createElement('option');
+                    option.value = dep.id;
+                    option.textContent = dep.nom;
+                    if (dep.id === selectedDepartementId) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des départements:', error);
+            }
+        }
+
+        window.onload = () => {
+            fetchEmployes();
+            displaySalaryChart();
+            loadDepartementOptions();
+        };
+
+        async function displaySalaryChart() {
+            try {
+                const response = await fetch('/employe');
+                const employes = await response.json();
+
+                const labels = employes.map(emp => `${emp.nom} ${emp.prenom}`);
+                const salaries = employes.map(emp => emp.salaire);
+
+                const ctx = document.getElementById('salaryChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Salaires des Employés',
+                            data: salaries,
+                            backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        },
+                        responsive: true,
+                        maintainAspectRatio: false
+                    }
+                });
+            } catch (error) {
+                console.error('Erreur lors de la génération du graphique:', error);
+            }
+        }
+        async function downloadEmployesExcel() {
+            try {
+                // Récupérer les données des employés
+                const response = await fetch('/employe');
+                const employes = await response.json();
+        
+                // Récupérer les données des départements pour mapper les IDs aux noms
+                const responseDepartements = await fetch('/departement');
+                const departements = await responseDepartements.json();
+                const departementMap = departements.reduce((map, dep) => {
+                    map[dep.id] = dep.nom;
+                    return map;
+                }, {});
+        
+                // Préparer les données pour le fichier Excel
+                const data = employes.map(emp => ({
+                    Matricule: emp.matricule,
+                    Nom: emp.nom,
+                    Prénom: emp.prenom,
+                    Fonction: emp.fonction || '',
+                    Salaire: emp.salaire,
+                    Âge: emp.age || '',
+                    Ville: emp.adresse?.ville || '',
+                    Département: departementMap[emp.departementId] || 'Non assigné'
+                }));
+        
+                // Créer une feuille de calcul
+                const ws = XLSX.utils.json_to_sheet(data);
+        
+                // Créer un nouveau classeur et ajouter la feuille de calcul
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Employés');
+        
+                // Générer le fichier Excel et le télécharger
+                XLSX.writeFile(wb, 'employes.xlsx');
+            } catch (error) {
+                console.error('Erreur lors du téléchargement des employés:', error);
+                alert('Erreur lors du téléchargement des employés');
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100">
+    <div class="sidebar bg-gray-800 text-white h-screen w-64 fixed flex flex-col justify-center">
+        <a href="/home" class="as block p-4 hover:bg-gray-700 ">Accueil</a>
+        <a href="/employedash" class="as block p-4 hover:bg-gray-700 ">Employés</a>
+        <a href="/depardash" class="as block p-4 hover:bg-gray-700 ">Départements</a>
+        <a href="/Absdash" class="as block p-4 hover:bg-gray-700 ">Absences</a>
+        <a href="/Congedash" class="as block p-4 hover:bg-gray-700 ">Congés</a>
+        <a href="/Equipdash" class="as block p-4 hover:bg-gray-700 ">Équipements</a>
+        <a href="/" class="as block p-4 hover:bg-gray-700 ">Déconnexion</a>
+    </div>
+
+    <div class="ml-64 p-6">
+        <h1 class="text-3xl font-semibold text-left mb-6 text-gray-700">Gestion des Employés</h1>
+
+        <!-- Boutons Ajouter et Liste des Employés -->
+        <div class=" flex justify-end gap-4 mb-6">
+            <button onclick="showAddForm()" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Ajouter Employé
+            </button>
+            <button onclick="showEmployeList()" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Liste des Employés
+            </button>
+            <button onclick="downloadEmployesExcel()" class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300 relative z-1">
+                Télécharger 
+            </button>
+        </div>
+
+        <!-- Formulaire d'ajout d'employé -->
+        <div id="add-employe-section" class="hidden bg-white p-6 border rounded-lg shadow-lg mb-6">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Ajouter un Employé</h3>
+            <form onsubmit="event.preventDefault(); addEmploye();" class="space-y-4">
+                <input type="number" id="matricule" placeholder="Matricule" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="nom" placeholder="Nom" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="prenom" placeholder="Prénom" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="fonction" placeholder="Fonction" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="number" id="salaire" placeholder="Salaire" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="number" id="age" placeholder="Âge" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="ville" placeholder="Ville" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <select id="departementId" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300">
+                    <option value="">Sélectionnez un département</option>
+                </select>
+                <button type="submit" class="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
+                    Ajouter
+                </button>
+            </form>
+        </div>
+
+        <!-- Tableau des employés et formulaire de modification -->
+        <div id="employe-table" class="bg-white p-6 border rounded-lg shadow-lg">
+            <!-- Liste des employés -->
+            <div id="employe-list">
+                <h3 class="text-xl font-bold mb-4 text-gray-800">Liste des Employés</h3>
+                <div class="filter-section mb-4 flex gap-4">
+                    <label for="salaryFilter" class="text-gray-700 font-semibold">Filtrer par salaire (minimum):</label>
+                    <input type="number" id="salaryFilter" placeholder="Salaire minimum" class="w-40 p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                    <button onclick="fetchEmployes(document.getElementById('salaryFilter').value, 'asc')" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">
+                        Trier par Salaire Croissant
+                    </button>
+                    <button onclick="fetchEmployes(document.getElementById('salaryFilter').value, 'desc')" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300">
+                        Trier par Salaire Décroissant
+                    </button>
+                </div>
+                <table class="w-full table-auto border-collapse border border-gray-300">
+                    <thead>
+                        <tr class="bg-gray-200 text-gray-800">
+                            <th class="border border-gray-300 px-4 py-2">Matricule</th>
+                            <th class="border border-gray-300 px-4 py-2">Nom</th>
+                            <th class="border border-gray-300 px-4 py-2">Prénom</th>
+                            <th class="border border-gray-300 px-4 py-2">Fonction</th>
+                            <th class="border border-gray-300 px-4 py-2">Salaire</th>
+                            <th class="border border-gray-300 px-4 py-2">Âge</th>
+                            <th class="border border-gray-300 px-4 py-2">Ville</th>
+                            <th class="border border-gray-300 px-4 py-2">Département</th>
+                            <th class="border border-gray-300 px-4 py-2">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="employe-table-body" class="text-gray-700"></tbody>
+                </table>
+                <div id="pagination" class="pagination mt-4"></div>
+            </div>
+
+            <!-- Formulaire de modification -->
+            <div id="edit-employe-section" class="hidden">
+                <h3 class="text-xl font-bold mb-4 text-gray-800">Modifier un Employé</h3>
+                <form onsubmit="event.preventDefault(); updateEmploye();" class="space-y-4">
+                    <input type="number" id="edit-matricule" placeholder="Matricule" readonly class="w-full p-2 border rounded-lg bg-gray-200" />
+                    <input type="text" id="edit-nom" placeholder="Nom" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <input type="text" id="edit-prenom" placeholder="Prénom" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <input type="text" id="edit-fonction" placeholder="Fonction" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <input type="number" id="edit-salaire" placeholder="Salaire" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <input type="number" id="edit-age" placeholder="Âge" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <input type="text" id="edit-ville" placeholder="Ville" class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                    <select id="edit-departement-select" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300">
+                        <option value="">Sélectionnez un département</option>
+                    </select>
+                    <button type="submit" class="w-full bg-yellow-500 text-white py-2 rounded-lg hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
+                        Modifier
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Graphique des salaires -->
+        <div class="mt-6 bg-white p-6 border rounded-lg shadow-lg">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Graphique des Salaires</h2>
+            <div class="chart-container">
+                <canvas id="salaryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

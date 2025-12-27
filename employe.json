@@ -1,0 +1,254 @@
+[
+  {
+    "matricule": 1,
+    "nom": "Ben Ali",
+    "prenom": "Ahmed",
+    "fonction": "administrateur",
+    "salaire": 3500,
+    "departementId": 1,
+    "age": 30,
+    "adresse": {
+      "ville": "Casablanca"
+    }
+  },
+  {
+    "matricule": 2,
+    "nom": "El Khattabi",
+    "prenom": "Fatima",
+    "fonction": "analyste R&D",
+    "salaire": 4200,
+    "departementId": 2,
+    "age": 28,
+    "adresse": {
+      "ville": "Ben Ahmed"
+    }
+  },
+  {
+    "matricule": 3,
+    "nom": "Zahraoui",
+    "prenom": "Hassan",
+    "fonction": "représentant client",
+    "salaire": 2800,
+    "departementId": 3,
+    "age": 35,
+    "adresse": {
+      "ville": "Fès"
+    }
+  },
+  {
+    "matricule": 4,
+    "nom": "Amrani",
+    "prenom": "Salma",
+    "fonction": "coordinateur logistique",
+    "salaire": 3100,
+    "departementId": 4,
+    "age": 26,
+    "adresse": {
+      "ville": "Tanger"
+    }
+  },
+  {
+    "matricule": 5,
+    "nom": "Karim",
+    "prenom": "Yassine",
+    "fonction": "développeur informatique",
+    "salaire": 4800,
+    "departementId": 5,
+    "age": 32,
+    "adresse": {
+      "ville": "Rabat"
+    }
+  },
+  {
+    "matricule": 6,
+    "nom": "Bakkali",
+    "prenom": "Hajar",
+    "fonction": "responsable marketing",
+    "salaire": 4000,
+    "departementId": 6,
+    "age": 29,
+    "adresse": {
+      "ville": "Marrakech"
+    }
+  },
+  {
+    "matricule": 7,
+    "nom": "Mezouar",
+    "prenom": "Ali",
+    "fonction": "gestionnaire RH",
+    "salaire": 3600,
+    "departementId": 7,
+    "age": 33,
+    "adresse": {
+      "ville": "Agadir"
+    }
+  },
+  {
+    "matricule": 10,
+    "nom": "El Youssoufi",
+    "prenom": "Malika",
+    "fonction": "responsable développement durable",
+    "salaire": 4100,
+    "departementId": 10,
+    "age": 27,
+    "adresse": {
+      "ville": "Meknès"
+    }
+  },
+  {
+    "matricule": 11,
+    "nom": "Tazi",
+    "prenom": "Omar",
+    "fonction": "consultant",
+    "salaire": 3700,
+    "departementId": 1,
+    "age": 40,
+    "adresse": {
+      "ville": "Casablanca"
+    }
+  },
+  {
+    "matricule": 12,
+    "nom": "Raji",
+    "prenom": "Khadija",
+    "fonction": "ingénieure R&D",
+    "salaire": 4300,
+    "departementId": 2,
+    "age": 25,
+    "adresse": {
+      "ville": "Ben Ahmed"
+    }
+  },
+  {
+    "matricule": 13,
+    "nom": "Lahlou",
+    "prenom": "Mohammed",
+    "fonction": "technicien support",
+    "salaire": 2600,
+    "departementId": 3,
+    "age": 22,
+    "adresse": {
+      "ville": "Fès"
+    }
+  },
+  {
+    "matricule": 14,
+    "nom": "Fadili",
+    "prenom": "Nadia",
+    "fonction": "chef logistique",
+    "salaire": 4200,
+    "departementId": 4,
+    "age": 34,
+    "adresse": {
+      "ville": "Tanger"
+    }
+  },
+  {
+    "matricule": 15,
+    "nom": "Saidi",
+    "prenom": "Adil",
+    "fonction": "analyste informatique",
+    "salaire": 4700,
+    "departementId": 5,
+    "age": 29,
+    "adresse": {
+      "ville": "Rabat"
+    }
+  },
+  {
+    "matricule": 16,
+    "nom": "Chafik",
+    "prenom": "Imane",
+    "fonction": "assistante marketing",
+    "salaire": 3500,
+    "departementId": 6,
+    "age": 24,
+    "adresse": {
+      "ville": "Marrakech"
+    }
+  },
+  {
+    "matricule": 17,
+    "nom": "Jabri",
+    "prenom": "Ismail",
+    "fonction": "recruteur",
+    "salaire": 3200,
+    "departementId": 7,
+    "age": 37,
+    "adresse": {
+      "ville": "Agadir"
+    }
+  },
+  {
+    "matricule": 18,
+    "nom": "El Arabi",
+    "prenom": "Siham",
+    "fonction": "auditrice financière",
+    "salaire": 5300,
+    "departementId": 8,
+    "age": 30,
+    "adresse": {
+      "ville": "Oujda"
+    }
+  },
+  {
+    "matricule": 19,
+    "nom": "Fassi",
+    "prenom": "Anass",
+    "fonction": "planificateur",
+    "salaire": 4400,
+    "departementId": 9,
+    "age": 32,
+    "adresse": {
+      "ville": "Safi"
+    }
+  },
+  {
+    "matricule": 20,
+    "nom": "Touhami",
+    "prenom": "Rachida",
+    "fonction": "responsable environnement",
+    "salaire": 4000,
+    "departementId": 10,
+    "age": 28,
+    "adresse": {
+      "ville": "Meknès"
+    }
+  },
+  {
+    "matricule": 21,
+    "nom": "ettaleby",
+    "prenom": "youssra",
+    "fonction": "manager",
+    "salaire": 6000,
+    "age": 26,
+    "adresse": {
+      "ville": "settat"
+    },
+    "departementId": 6
+  },
+  {
+    "matricule": 22,
+    "nom": "Louane",
+    "prenom": "walid",
+    "fonction": "CEO",
+    "salaire": 16000,
+    "age": 21,
+    "adresse": {
+      "ville": "Sidi hajjaj oulad mrah"
+    },
+    "departementId": 1
+  },
+  {
+    "matricule": 23,
+    "nom": "lamdala",
+    "prenom": "othaman",
+    "fonction": "walo",
+    "salaire": 2005,
+    "age": 23,
+    "adresse": {
+      "ville": "casablnaca"
+    },
+    "departementId": 9
+  }
+]

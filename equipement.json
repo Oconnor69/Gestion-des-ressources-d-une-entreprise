@@ -1,0 +1,104 @@
+[
+  {
+    "id": 1,
+    "code": "Ordinateur",
+    "nombre": 13,
+    "departementId": 1
+  },
+  {
+    "id": 2,
+    "code": "Imprimante",
+    "nombre": 8,
+    "departementId": 2
+  },
+  {
+    "id": 3,
+    "code": "Scanner",
+    "nombre": 15,
+    "departementId": 3
+  },
+  {
+    "id": 4,
+    "code": "Photocopieuse",
+    "nombre": 20,
+    "departementId": 4
+  },
+  {
+    "id": 5,
+    "code": "Routeur",
+    "nombre": 10,
+    "departementId": 5
+  },
+  {
+    "id": 6,
+    "code": "Switch réseau",
+    "nombre": 5,
+    "departementId": 6
+  },
+  {
+    "id": 7,
+    "code": "Téléphone de bureau",
+    "nombre": 18,
+    "departementId": 7
+  },
+  {
+    "id": 8,
+    "code": "Tablette",
+    "nombre": 25,
+    "departementId": 8
+  },
+  {
+    "id": 9,
+    "code": "Projecteur",
+    "nombre": 12,
+    "departementId": 9
+  },
+  {
+    "id": 10,
+    "code": "Armoire de stockage",
+    "nombre": 14,
+    "departementId": 10
+  },
+  {
+    "id": 11,
+    "code": "Clavier",
+    "nombre": 9,
+    "departementId": 1
+  },
+  {
+    "id": 12,
+    "code": "Souris",
+    "nombre": 7,
+    "departementId": 2
+  },
+  {
+    "id": 13,
+    "code": "Écran",
+    "nombre": 16,
+    "departementId": 3
+  },
+  {
+    "id": 14,
+    "code": "Caméra de sécurité",
+    "nombre": 30,
+    "departementId": 4
+  },
+  {
+    "id": 15,
+    "code": "Serveur",
+    "nombre": 22,
+    "departementId": 5
+  },
+  {
+    "id": 16,
+    "code": "PS5",
+    "nombre": 30,
+    "departementId": 1
+  },
+  {
+    "id": 444,
+    "code": "11",
+    "nombre": 11,
+    "departementId": 2
+  }
+]

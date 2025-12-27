@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Congés</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden {
+            display: none;
+        }
+        .chart-container {
+            position: relative;
+            height: 70vh; /* Utilise 70% de la hauteur de la vue */
+            width: 100%; /* Prend toute la largeur disponible */
+        }
+        #congesChart{
+            width: 100% !important; /* Force le canvas à prendre toute la largeur */
+            height: 100% !important; /* Force le canvas à prendre toute la hauteur */
+        }
+        h1 {
+            position: relative;
+            top: 60px;
+        }
+    </style>
+    <script>
+        let currentCongeId = null;
+        let currentPage = 1;
+        const itemsPerPage = 5;
+
+        function showSection(sectionId) {
+            // Masquer toutes les sections
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.add('hidden');
+            });
+        
+            // Afficher la section spécifiée
+            const sectionToShow = document.getElementById(sectionId);
+            if (sectionToShow) {
+                sectionToShow.classList.remove('hidden');
+            }
+        }
+
+        async function fetchConges(page = 1) {
+            const response = await fetch('/conge');
+            const conges = await response.json();
+        
+            const responseEmploye = await fetch('/employe');
+            const employe = await responseEmploye.json();
+            const employeMap = employe.reduce((map, emp) => {
+                map[emp.matricule] = emp.nom;
+                return map;
+            }, {});
+        
+            // Pagination logic
+            const startIndex = (page - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedConges = conges.slice(startIndex, endIndex);
+        
+            const tbody = document.getElementById('conge-table-body');
+            tbody.innerHTML = '';
+        
+            paginatedConges.forEach(conge => {
+                const employeNom = employeMap[conge.employeId] || 'Non assigné';
+                const row = document.createElement('tr');
+        
+                row.innerHTML = `
+                    <td class="border border-gray-300 px-4 py-2">${conge.id}</td>
+                    <td class="border border-gray-300 px-4 py-2">${conge.dateDebut}</td>
+                    <td class="border border-gray-300 px-4 py-2">${conge.dateFin}</td>
+                    <td class="border border-gray-300 px-4 py-2">${conge.periode}</td>
+                    <td class="border border-gray-300 px-4 py-2">${employeNom}</td>
+                    <td class="border border-gray-300 px-4 py-2">
+                        <button onclick="editConge(${conge.id})" class="bg-yellow-500 text-white px-2 py-1 rounded-lg hover:bg-yellow-600">Modifier</button>
+                        <button onclick="deleteConge(${conge.id})" class="bg-red-500 text-white px-2 py-1 rounded-lg hover:bg-red-600">Supprimer</button>
+                    </td>
+                `;
+        
+                tbody.appendChild(row);
+            });
+        
+            // Update pagination buttons
+            updatePaginationButtons(conges.length, page);
+            showSection('conge-list-section');
+            document.getElementById('edit-conge-section').classList.add('hidden');
+        }
+        
+        function updatePaginationButtons(totalItems, currentPage) {
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            const paginationDiv = document.getElementById('pagination');
+            paginationDiv.innerHTML = '';
+        
+            for (let i = 1; i <= totalPages; i++) {
+                const button = document.createElement('button');
+                button.textContent = i;
+                button.className = `mx-1 px-3 py-1 rounded-lg ${i === currentPage ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700'}`;
+                button.onclick = () => {
+                    currentPage = i;
+                    fetchConges(i);
+                };
+                paginationDiv.appendChild(button);
+            }
+        }
+        
+
+        async function deleteConge(id) {
+            const response = await fetch(`/conge/${id}`, {
+                method: 'DELETE',
+            });
+            if (response.ok) {
+                alert('conge supprimé');
+                fetchConges(); // Recharger la liste des employés
+            } else {
+                alert('Erreur lors de la suppression');
+            }
+        }
+
+        async function addConge() {
+            // Récupérer les données du formulaire
+            const newConge = {
+                id: parseInt(document.getElementById('id').value),
+                dateDebut: document.getElementById('dateDebut').value,
+                dateFin: document.getElementById('dateFin').value,
+                periode: document.getElementById('periode').value,
+                employeId: parseInt(document.getElementById('employe-select').value), // Récupère le matricule de l'employé
+            };
+            
+            // Vérifier si l'ID existe déjà
+            const response = await fetch('/conge');
+            const conges = await response.json();
+            
+            const congeExists = conges.some(conge => conge.id === newConge.id);
+            
+            if (congeExists) {
+                alert('Erreur : Un congé avec cet ID existe déjà');
+                return; // Arrêter l'exécution si l'ID est déjà pris
+            }
+            
+            console.log('Payload envoyé:', newConge);
+            
+            // Envoyer la requête POST pour ajouter le congé
+            const addResponse = await fetch('/conge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newConge)
+            });
+            
+            if (addResponse.ok) {
+                alert('Congé ajouté');
+                showSection('conge-list-section'); // Affiche la section de la liste des congés
+                fetchConges(); // Recharge les données des congés
+            } else {
+                const error = await addResponse.json();
+                console.error('Erreur lors de l\'ajout du congé:', error);
+                alert(`Erreur : ${error.message}`);
+            }
+        }
+        
+        
+        
+
+        async function editConge(id) {
+            showSection('edit-conge-section');
+            currentCongeId = id;
+        
+            const response = await fetch(`/conge/${id}`);
+            const conge = await response.json();
+        
+            document.getElementById('edit-id').value = conge.id;
+            document.getElementById('edit-dateDebut').value = conge.dateDebut;
+            document.getElementById('edit-dateFin').value = conge.dateFin;
+            document.getElementById('edit-période').value = conge.periode;
+        
+            // Charger la liste des employés avec l'employé actuel sélectionné
+            await loadEmployeOptionsForEdit(conge.employeId);
+        }
+
+        async function updateConge() {
+            const updatedConge = {
+                dateDebut: document.getElementById('edit-dateDebut').value,
+                dateFin: document.getElementById('edit-dateFin').value,
+                periode: document.getElementById('edit-période').value,
+                employeId: parseInt(document.getElementById('edit-employe-select').value) // Récupère l'ID sélectionné
+            };
+        
+            const response = await fetch(`/conge/${currentCongeId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedConge)
+            });
+        
+            if (response.ok) {
+                alert('Congé mis à jour');
+                // Masque le formulaire de modification et affiche la liste des congés
+                showSection('conge-list-section'); 
+                fetchConges(); // Recharge les données des congés
+            } else {
+                alert('Erreur lors de la mise à jour');
+            }
+        }
+        
+        async function displayCongeChart() {
+            const response = await fetch('/conge');
+            const conges = await response.json();
+        
+            // Prepare data for the chart (number of congés per employee)
+            const employeMap = new Map();
+            
+            conges.forEach(conge => {
+                const employeId = conge.employeId;
+                employeMap.set(employeId, (employeMap.get(employeId) || 0) + 1);
+            });
+        
+            // Prepare the labels and data arrays for the chart
+            const labels = [];
+            const data = [];
+        
+            // Fetch employee details to get their names
+            const responseEmploye = await fetch('/employe');
+            const employe = await responseEmploye.json();
+            const employeMapObj = employe.reduce((map, emp) => {
+                map[emp.matricule] = emp.nom;
+                return map;
+            }, {});
+        
+            employeMap.forEach((count, matricule) => {
+                labels.push(employeMapObj[matricule] || `Employé ${matricule}`);
+                data.push(count);
+            });
+        
+            // Create the chart
+            const ctx = document.getElementById('congesChart').getContext('2d');
+            const congesChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Nombre de Congés par Employé',
+                        data: data,
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        
+
+        window.onload = function() {
+            showSection('conge-list-section');
+            fetchConges();  // Charger les absences au chargement de la page
+            displayCongeChart();
+            document.getElementById('edit-conge-section').classList.add('hidden'); // Masquer le formulaire de modification
+        };
+        async function loadEmployeOptions() {
+            try {
+                const response = await fetch('/employe');
+                const employes = await response.json();
+        
+                const select = document.getElementById('employe-select');
+                select.innerHTML = '<option value="">Sélectionnez un employé</option>'; // Réinitialise les options
+        
+                employes.forEach(emp => {
+                    const option = document.createElement('option');
+                    option.value = emp.matricule; // Stocke le matricule comme valeur
+                    option.textContent = `${emp.nom} ${emp.prenom}`; // Affiche le nom complet
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des employés:', error);
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadEmployeOptions);
+
+        async function loadEmployeOptionsForEdit(selectedEmployeId) {
+            try {
+                const response = await fetch('/employe');
+                const employes = await response.json();
+        
+                const select = document.getElementById('edit-employe-select');
+                select.innerHTML = '<option value="">Sélectionnez un employé</option>'; // Réinitialise les options
+        
+                employes.forEach(emp => {
+                    const option = document.createElement('option');
+                    option.value = emp.matricule; // Stocke le matricule comme valeur
+                    option.textContent = `${emp.nom} ${emp.prenom}`; // Affiche le nom complet
+                    if (emp.matricule === selectedEmployeId) {
+                        option.selected = true; // Sélectionne l'employé actuel
+                    }
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des employés:', error);
+            }
+        }
+        async function downloadCongesExcel() {
+            try {
+                // Récupérer les données des congés
+                const response = await fetch('/conge');
+                const conges = await response.json();
+        
+                // Récupérer les données des employés pour mapper les IDs aux noms
+                const responseEmploye = await fetch('/employe');
+                const employes = await responseEmploye.json();
+                const employeMap = employes.reduce((map, emp) => {
+                    map[emp.matricule] = emp.nom;
+                    return map;
+                }, {});
+        
+                // Préparer les données pour le fichier Excel
+                const data = conges.map(conge => ({
+                    ID: conge.id,
+                    'Date de début': conge.dateDebut,
+                    'Date de fin': conge.dateFin,
+                    Période: conge.periode,
+                    'Nom Employé': employeMap[conge.employeId] || 'Non assigné'
+                }));
+        
+                // Créer une feuille de calcul
+                const ws = XLSX.utils.json_to_sheet(data);
+        
+                // Créer un nouveau classeur et ajouter la feuille de calcul
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Congés');
+        
+                // Générer le fichier Excel et le télécharger
+                XLSX.writeFile(wb, 'conges.xlsx');
+            } catch (error) {
+                console.error('Erreur lors du téléchargement des congés:', error);
+                alert('Erreur lors du téléchargement des congés');
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100">
+    <div class="sidebar bg-gray-800 text-white h-screen w-64 fixed flex flex-col justify-center">
+        <a href="/home" class="as block p-4 hover:bg-gray-700">Accueil</a>
+        <a href="/employedash" class="as block p-4 hover:bg-gray-700">Employés</a>
+        <a href="/depardash" class="as block p-4 hover:bg-gray-700">Départements</a>
+        <a href="/Absdash" class="as block p-4 hover:bg-gray-700">Absences</a>
+        <a href="/Congedash" class="as block p-4 hover:bg-gray-700">Congés</a>
+        <a href="/Equipdash" class="as block p-4 hover:bg-gray-700">Équipements</a>
+        <a href="/" class="as block p-4 hover:bg-gray-700">Déconnexion</a>
+    </div>
+
+    <div class="ml-64 p-6">
+        <h1 class="text-3xl font-semibold text-left mb-6 text-gray-700">Gestion des Congés</h1>
+
+        <div class="flex justify-end gap-4 mb-6">
+            <button onclick="showSection('add-conge-section');" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Ajouter un Congé
+            </button>
+            <button onclick="showSection('conge-list-section'); fetchConges();" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Liste des Congés
+            </button>
+            <button onclick="downloadCongesExcel()" class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300 relative z-1">
+                Télécharger
+            </button>
+        </div>
+
+        <div id="add-conge-section" class="hidden bg-white p-6 border rounded-lg shadow-lg mb-6 section">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Ajouter un Congé</h3>
+            <form onsubmit="event.preventDefault(); addConge();" class="space-y-4">
+                <input type="number" id="id" placeholder="ID" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="date" id="dateDebut" placeholder="Date de début" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="date" id="dateFin" placeholder="Date de fin" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="periode" placeholder="Période" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <select id="employe-select" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300">
+                    <option value="">Sélectionnez un employé</option>
+                </select>
+                <button type="submit" class="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
+                    Ajouter
+                </button>
+            </form>
+        </div>
+        <div id="conge-list-section" class="bg-white p-6 border rounded-lg shadow-lg section">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Liste des Congés</h3>
+            <table class="w-full table-auto border-collapse border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-200 text-gray-800">
+                        <th class="border border-gray-300 px-4 py-2">ID</th>
+                        <th class="border border-gray-300 px-4 py-2">Date de début</th>
+                        <th class="border border-gray-300 px-4 py-2">Date de fin</th>
+                        <th class="border border-gray-300 px-4 py-2">Période</th>
+                        <th class="border border-gray-300 px-4 py-2">Nom Employé</th>
+                        <th class="border border-gray-300 px-4 py-2">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="conge-table-body" class="text-gray-700"></tbody>
+            </table>
+            <div id="pagination" class="flex justify-center mt-4"></div>
+        </div>
+
+        <div id="edit-conge-section" class="hidden bg-white p-6 border rounded-lg shadow-lg mb-6">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Modifier un Congé</h3>
+            <form onsubmit="event.preventDefault(); updateConge();" class="space-y-4">
+                <input type="number" id="edit-id" placeholder="ID" readonly class="w-full p-2 border rounded-lg bg-gray-200" />
+                <input type="date" id="edit-dateDebut" placeholder="Date de début" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                <input type="date" id="edit-dateFin" placeholder="Date de fin" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                <input type="text" id="edit-période" placeholder="Période" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                <select id="edit-employe-select" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300">
+                    <option value="">Sélectionnez un employé</option>
+                </select>
+                <button type="submit" class="w-full bg-yellow-500 text-white py-2 rounded-lg hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
+                    Modifier
+                </button>
+            </form>
+        </div>
+
+        
+
+        <div class="mt-6 bg-white p-6 border rounded-lg shadow-lg">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Graphique des Congés</h2>
+            <div class="chart-container">
+                <canvas id="congesChart"></canvas>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

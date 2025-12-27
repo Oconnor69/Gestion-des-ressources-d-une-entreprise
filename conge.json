@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "employeId": 6,
+    "dateDebut": "2025-09-01",
+    "dateFin": "2025-09-21",
+    "periode": "3 semaines"
+  },
+  {
+    "id": 2,
+    "employeId": 12,
+    "dateDebut": "2025-01-02",
+    "dateFin": "2025-01-08",
+    "periode": "1 semaine"
+  },
+  {
+    "id": 3,
+    "employeId": 12,
+    "dateDebut": "2025-01-09",
+    "dateFin": "2025-01-15",
+    "periode": "1 semaine"
+  },
+  {
+    "id": 4,
+    "employeId": 9,
+    "dateDebut": "2025-02-01",
+    "dateFin": "2025-02-10",
+    "periode": "1 semaine et 3 jours"
+  },
+  {
+    "id": 5,
+    "employeId": 1,
+    "dateDebut": "2025-03-15",
+    "dateFin": "2025-03-30",
+    "periode": "2 semaines"
+  },
+  {
+    "id": 6,
+    "employeId": 20,
+    "dateDebut": "2025-08-08",
+    "dateFin": "2025-12-08",
+    "periode": "4 jours"
+  }
+]

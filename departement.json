@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1,
+    "nom": "administration",
+    "localisation": "casablanca"
+  },
+  {
+    "id": 2,
+    "nom": "recherche et dév",
+    "localisation": "ben ahmed"
+  },
+  {
+    "id": 3,
+    "nom": "support client",
+    "localisation": "fes"
+  },
+  {
+    "id": 4,
+    "nom": "logistique",
+    "localisation": "tanger"
+  },
+  {
+    "id": 5,
+    "nom": "informatique",
+    "localisation": "rabat"
+  },
+  {
+    "id": 6,
+    "nom": "marketing",
+    "localisation": "marrakech"
+  },
+  {
+    "id": 7,
+    "nom": "ressources humaines",
+    "localisation": "agadir"
+  },
+  {
+    "id": 8,
+    "nom": "finance",
+    "localisation": "oujda"
+  },
+  {
+    "id": 9,
+    "nom": "gestion de projets",
+    "localisation": "safi"
+  },
+  {
+    "id": 10,
+    "nom": "développement durable",
+    "localisation": "meknes"
+  }
+]

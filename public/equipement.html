@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Equipements</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .hidden {
+            display: none;
+        }
+        .chart-container {
+            position: relative;
+            height: 70vh; /* Utilise 70% de la hauteur de la vue */
+            width: 100%; /* Prend toute la largeur disponible */
+        }
+        #equiChart {
+            width: 100% !important; /* Force le canvas à prendre toute la largeur */
+            height: 100% !important; /* Force le canvas à prendre toute la hauteur */
+        }
+        h1 {
+            position: relative;
+            top: 60px;
+        }
+    </style>
+    <script>
+        let currentEquipementId = null;
+        let currentPage = 1;
+        const itemsPerPage = 5;
+
+        function showSection(sectionId) {
+            // Masquer toutes les sections
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.add('hidden');
+            });
+        
+            // Afficher la section spécifiée
+            const sectionToShow = document.getElementById(sectionId);
+            if (sectionToShow) {
+                sectionToShow.classList.remove('hidden');
+            }
+        }
+
+        async function fetchEquipements(page = 1) {
+            const response = await fetch('/equipement');
+            const equipements = await response.json();
+        
+            const responseDepartements = await fetch('/departement');
+            const departements = await responseDepartements.json();
+            const departementMap = departements.reduce((map, dep) => {
+                map[dep.id] = dep.nom;
+                return map;
+            }, {});
+        
+            // Pagination logic
+            const startIndex = (page - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedEquipements = equipements.slice(startIndex, endIndex);
+        
+            const tbody = document.getElementById('equipement-table-body');
+            tbody.innerHTML = '';
+        
+            paginatedEquipements.forEach(eq => {
+                const departementNom = departementMap[eq.departementId] || 'Non assigné';
+                const row = document.createElement('tr');
+        
+                row.innerHTML = `
+                    <td class="border border-gray-300 px-4 py-2">${eq.id}</td>
+                    <td class="border border-gray-300 px-4 py-2">${eq.code}</td>
+                    <td class="border border-gray-300 px-4 py-2">${eq.nombre}</td>
+                    <td class="border border-gray-300 px-4 py-2">${departementNom}</td>
+                    <td class="border border-gray-300 px-4 py-2">
+                        <button onclick="editEquipement(${eq.id})" class="bg-yellow-500 text-white px-2 py-1 rounded-lg hover:bg-yellow-600">Modifier</button>
+                        <button onclick="deleteEquipement(${eq.id})" class="bg-red-500 text-white px-2 py-1 rounded-lg hover:bg-red-600">Supprimer</button>
+                    </td>
+                `;
+        
+                tbody.appendChild(row);
+            });
+        
+            // Update pagination buttons
+            updatePaginationButtons(equipements.length, page);
+            showSection('equipement-list-section');
+            document.getElementById('edit-equipement-section').classList.add('hidden');
+        }
+        
+        function updatePaginationButtons(totalItems, currentPage) {
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            const paginationDiv = document.getElementById('pagination');
+            paginationDiv.innerHTML = '';
+        
+            for (let i = 1; i <= totalPages; i++) {
+                const button = document.createElement('button');
+                button.textContent = i;
+                button.className = `mx-1 px-3 py-1 rounded-lg ${i === currentPage ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-700'}`;
+                button.onclick = () => {
+                    currentPage = i;
+                    fetchEquipements(i);
+                };
+                paginationDiv.appendChild(button);
+            }
+        }
+
+        async function deleteEquipement(id) {
+            const response = await fetch(`/equipement/${id}`, {
+                method: 'DELETE',
+            });
+            if (response.ok) {
+                alert('Équipement supprimé');
+                fetchEquipements(); // Recharger la liste des équipements
+            } else {
+                alert('Erreur lors de la suppression');
+            }
+        }
+
+        
+
+        async function editEquipement(id) {
+            showSection('edit-equipement-section');
+            currentEquipementId = id;
+        
+            const response = await fetch(`/equipement/${id}`);
+            const equipement = await response.json();
+        
+            document.getElementById('edit-id').value = equipement.id;
+            document.getElementById('edit-code').value = equipement.code;
+            document.getElementById('edit-nombre').value = equipement.nombre;
+        
+            // Charger la liste des départements avec le département actuel sélectionné
+            await loadDepartementOptionsForEdit(equipement.departementId);
+        }
+        async function addEquipement() {
+            const newEquipement = {
+                id: parseInt(document.getElementById('id').value),
+                code: document.getElementById('code').value,
+                nombre: parseInt(document.getElementById('nombre').value),
+                departementId: parseInt(document.getElementById('departement-select').value)
+            };
+        
+            // Vérifier si l'ID existe déjà
+            const respons = await fetch('/equipement');
+            const equips = await respons.json();
+        
+            const equiExists = equips.some(equip => equip.id === newEquipement.id);
+        
+            if (equiExists) {
+                alert('Un équipement avec cet ID existe déjà');
+                return; // Arrêter l'exécution si l'ID est déjà pris
+            }
+        
+            console.log('Payload envoyé:', newEquipement);
+            const response = await fetch('/equipement', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newEquipement)
+            });
+        
+            if (response.ok) {
+                alert('Équipement ajouté');
+                showSection('equipement-list-section');
+                fetchEquipements(); // Recharger la liste des équipements
+        
+                // Réinitialiser le formulaire
+                document.getElementById('id').value = '';
+                document.getElementById('code').value = '';
+                document.getElementById('nombre').value = '';
+                document.getElementById('departement-select').value = ''; // Réinitialiser la sélection
+            } else {
+                alert('Erreur lors de l\'ajout');
+            }
+        }
+        
+
+        async function updateEquipement() {
+            const updatedEquipement = {
+                code: document.getElementById('edit-code').value,
+                nombre: parseInt(document.getElementById('edit-nombre').value),
+                departementId: parseInt(document.getElementById('edit-departement-select').value)
+            };
+
+            const response = await fetch(`/equipement/${currentEquipementId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedEquipement)
+            });
+
+            if (response.ok) {
+                alert('Équipement mis à jour');
+                showSection('equipement-list-section');
+                fetchEquipements(); // Recharger la liste des équipements
+            } else {
+                alert('Erreur lors de la mise à jour');
+            }
+        }
+
+        async function displayEquipementChart() {
+            const response = await fetch('/equipement');
+            const equipements = await response.json();
+        
+            // Prepare data for the chart (number of equipements per department)
+            const departementMap = new Map();
+            
+            equipements.forEach(eq => {
+                const departementId = eq.departementId;
+                departementMap.set(departementId, (departementMap.get(departementId) || 0) + eq.nombre);
+            });
+        
+            // Prepare the labels and data arrays for the chart
+            const labels = [];
+            const data = [];
+        
+            // Fetch department details to get their names
+            const responseDepartements = await fetch('/departement');
+            const departements = await responseDepartements.json();
+            const departementMapObj = departements.reduce((map, dep) => {
+                map[dep.id] = dep.nom;
+                return map;
+            }, {});
+        
+            departementMap.forEach((count, departementId) => {
+                labels.push(departementMapObj[departementId] || `Département ${departementId}`);
+                data.push(count);
+            });
+        
+            // Create the chart
+            const ctx = document.getElementById('equiChart').getContext('2d');
+            const equipementChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Nombre d\'Équipements par Département',
+                        data: data,
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        window.onload = function() {
+            showSection('equipement-list-section');
+            fetchEquipements();  // Charger les équipements au chargement de la page
+            displayEquipementChart();
+            document.getElementById('edit-equipement-section').classList.add('hidden'); // Masquer le formulaire de modification
+        };
+
+        async function loadDepartementOptions() {
+            try {
+                const response = await fetch('/departement');
+                const departements = await response.json();
+        
+                const select = document.getElementById('departement-select');
+                select.innerHTML = '<option value="">Sélectionnez un département</option>'; // Réinitialise les options
+        
+                departements.forEach(dep => {
+                    const option = document.createElement('option');
+                    option.value = dep.id; // Stocke l'ID comme valeur
+                    option.textContent = dep.nom; // Affiche le nom du département
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des départements:', error);
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadDepartementOptions);
+
+        async function loadDepartementOptionsForEdit(selectedDepartementId) {
+            try {
+                const response = await fetch('/departement');
+                const departements = await response.json();
+        
+                const select = document.getElementById('edit-departement-select');
+                select.innerHTML = '<option value="">Sélectionnez un département</option>'; // Réinitialise les options
+        
+                departements.forEach(dep => {
+                    const option = document.createElement('option');
+                    option.value = dep.id; // Stocke l'ID comme valeur
+                    option.textContent = dep.nom; // Affiche le nom du département
+                    if (dep.id === selectedDepartementId) {
+                        option.selected = true; // Sélectionne le département actuel
+                    }
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Erreur lors du chargement des départements:', error);
+            }
+        }
+        async function downloadEquipementsExcel() {
+            try {
+                // Récupérer les données des équipements
+                const response = await fetch('/equipement');
+                const equipements = await response.json();
+        
+                // Récupérer les données des départements pour mapper les IDs aux noms
+                const responseDepartements = await fetch('/departement');
+                const departements = await responseDepartements.json();
+                const departementMap = departements.reduce((map, dep) => {
+                    map[dep.id] = dep.nom;
+                    return map;
+                }, {});
+        
+                // Préparer les données pour le fichier Excel
+                const data = equipements.map(eq => ({
+                    ID: eq.id,
+                    Code: eq.code,
+                    Nombre: eq.nombre,
+                    Département: departementMap[eq.departementId] || 'Non assigné'
+                }));
+        
+                // Créer une feuille de calcul
+                const ws = XLSX.utils.json_to_sheet(data);
+        
+                // Créer un nouveau classeur et ajouter la feuille de calcul
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Équipements');
+        
+                // Générer le fichier Excel et le télécharger
+                XLSX.writeFile(wb, 'equipements.xlsx');
+            } catch (error) {
+                console.error('Erreur lors du téléchargement des équipements:', error);
+                alert('Erreur lors du téléchargement des équipements');
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-100">
+    <div class="sidebar bg-gray-800 text-white h-screen w-64 fixed flex flex-col justify-center">
+        <a href="/home" class="as block p-4 hover:bg-gray-700">Accueil</a>
+        <a href="/employedash" class="as block p-4 hover:bg-gray-700">Employés</a>
+        <a href="/depardash" class="as block p-4 hover:bg-gray-700">Départements</a>
+        <a href="/Absdash" class="as block p-4 hover:bg-gray-700">Absences</a>
+        <a href="/Congedash" class="as block p-4 hover:bg-gray-700">Congés</a>
+        <a href="/Equipdash" class="as block p-4 hover:bg-gray-700">Équipements</a>
+        <a href="/" class="as block p-4 hover:bg-gray-700">Déconnexion</a>
+    </div>
+
+    <div class="ml-64 p-6">
+        <h1 class="text-3xl font-semibold text-left mb-6 text-gray-700">Gestion des Équipements</h1>
+
+        <div class="flex justify-end gap-4 mb-6">
+            <button onclick="showSection('add-equipement-section');" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Ajouter un Équipement
+            </button>
+            <button onclick="showSection('equipement-list-section'); fetchEquipements();" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 focus:outline-none focus:ring focus:ring-blue-300 relative z-1">
+                Liste des Équipements
+            </button>
+            <button onclick="downloadEquipementsExcel()" class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300 relative z-1">
+                Télécharger 
+            </button>
+        </div>
+
+        <div id="add-equipement-section" class="hidden bg-white p-6 border rounded-lg shadow-lg mb-6 section">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Ajouter un Équipement</h3>
+            <form onsubmit="event.preventDefault(); addEquipement();" class="space-y-4">
+                <input type="number" id="id" placeholder="ID" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="text" id="code" placeholder="Code" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <input type="number" id="nombre" placeholder="Nombre" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300" />
+                <select id="departement-select" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-blue-300">
+                    <option value="">Sélectionnez un département</option>
+                </select>
+                <button type="submit" class="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 focus:outline-none focus:ring focus:ring-green-300">
+                    Ajouter
+                </button>
+            </form>
+        </div>
+
+        <div id="equipement-list-section" class="bg-white p-6 border rounded-lg shadow-lg section">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Liste des Équipements</h3>
+            <table class="w-full table-auto border-collapse border border-gray-300">
+                <thead>
+                    <tr class="bg-gray-200 text-gray-800">
+                        <th class="border border-gray-300 px-4 py-2">ID</th>
+                        <th class="border border-gray-300 px-4 py-2">Code</th>
+                        <th class="border border-gray-300 px-4 py-2">Nombre</th>
+                        <th class="border border-gray-300 px-4 py-2">Département</th>
+                        <th class="border border-gray-300 px-4 py-2">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="equipement-table-body" class="text-gray-700"></tbody>
+            </table>
+            <div id="pagination" class="flex justify-center mt-4"></div>
+        </div>
+
+        <div id="edit-equipement-section" class="hidden bg-white p-6 border rounded-lg shadow-lg mb-6">
+            <h3 class="text-xl font-bold mb-4 text-gray-800">Modifier un Équipement</h3>
+            <form onsubmit="event.preventDefault(); updateEquipement();" class="space-y-4">
+                <input type="number" id="edit-id" placeholder="ID" readonly class="w-full p-2 border rounded-lg bg-gray-200" />
+                <input type="text" id="edit-code" placeholder="Code" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                <input type="number" id="edit-nombre" placeholder="Nombre" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300" />
+                <select id="edit-departement-select" required class="w-full p-2 border rounded-lg focus:outline-none focus:ring focus:ring-yellow-300">
+                    <option value="">Sélectionnez un département</option>
+                </select>
+                <button type="submit" class="w-full bg-yellow-500 text-white py-2 rounded-lg hover:bg-yellow-600 focus:outline-none focus:ring focus:ring-yellow-300">
+                    Modifier
+                </button>
+            </form>
+        </div>
+
+        <div class="mt-6 bg-white p-6 border rounded-lg shadow-lg">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Graphique des Équipements</h2>
+            <div class="chart-container">
+                <canvas id="equiChart"></canvas>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

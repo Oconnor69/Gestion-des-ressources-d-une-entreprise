@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Départements</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 h-screen flex">
+    <!-- Sidebar -->
+    <div class="sidebar bg-gray-800 text-white h-screen w-64 fixed flex flex-col justify-center">
+        <a href="/home" class="as block p-4 hover:bg-gray-700">Accueil</a>
+        <a href="/employedash" class="as block p-4 hover:bg-gray-700">Employés</a>
+        <a href="/depardash" class="as block p-4 hover:bg-gray-700">Départements</a>
+        <a href="/Absdash" class="as block p-4 hover:bg-gray-700">Absences</a>
+        <a href="/Congedash" class="as block p-4 hover:bg-gray-700">Congés</a>
+        <a href="/Equipdash" class="as block p-4 hover:bg-gray-700">Équipements</a>
+        <a href="/" class="as block p-4 hover:bg-gray-700">Déconnexion</a>
+    </div>
+
+    <!-- Content -->
+    <div class="ml-64 w-full p-6">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-semibold text-gray-700">Gestion des Départements</h2>
+            <div class="space-x-4">
+                <button class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600" onclick="showSection('add-departement-section')">Ajouter un Département</button>
+                <button class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600" onclick="showSection('departement-list-section')">Liste des Départements</button>
+                <button class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600" onclick="downloadDepartementsExcel()">Télécharger</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex gap-6">
+            <!-- Left Section: Table and Forms -->
+            <div class="w-2/3 bg-white shadow-md rounded-lg p-6">
+                <!-- Liste des départements -->
+                <div id="departement-list-section" class="section">
+                    <h3 class="text-lg font-medium mb-4">Liste des Départements</h3>
+                    <div class="mb-4">
+                        <label for="departmentFilter" class="block text-gray-600 mb-2">Filtrer :</label>
+                        <input type="text" id="departmentFilter" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Nom du Département" oninput="fetchDepartements(this.value)" />
+                    </div>
+                    <table class="w-full border border-collapse">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="border px-4 py-2 text-left">ID</th>
+                                <th class="border px-4 py-2 text-left">Nom</th>
+                                <th class="border px-4 py-2 text-left">Localisation</th>
+                                <th class="border px-4 py-2 text-left">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="departement-table-body"></tbody>
+                    </table>
+                    <div id="pagination" class="flex justify-center mt-4 gap-2"></div>
+                </div>
+
+                <!-- Formulaire d'ajout -->
+                <div id="add-departement-section" class="section hidden">
+                    <h3 class="text-lg font-medium mb-4">Ajouter un Département</h3>
+                    <form onsubmit="event.preventDefault(); addDepartement();" class="space-y-4">
+                        <input type="number" id="id" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Matricule" required />
+                        <input type="text" id="nom" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Nom" required />
+                        <input type="text" id="localisation" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Localisation" required />
+                        <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Ajouter</button>
+                    </form>
+                </div>
+
+                <!-- Formulaire de modification -->
+                <div id="edit-departement-section" class="section hidden">
+                    <h3 class="text-lg font-medium mb-4">Modifier un Département</h3>
+                    <form onsubmit="event.preventDefault(); updateDep();" class="space-y-4">
+                        <input type="number" id="edit-id" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Matricule" readonly />
+                        <input type="text" id="edit-nom" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Nom" required />
+                        <input type="text" id="edit-localisation" class="w-full border border-gray-300 rounded px-4 py-2" placeholder="Localisation" required />
+                        <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Modifier</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Section: Chart -->
+            <div class="w-1/2 bg-white shadow-md rounded-lg p-6">
+                <h3 class="text-lg font-medium mb-4">Graphique des Départements</h3>
+                <canvas id="departmentChart" width="400" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentId = null;
+        let currentPage = 1;
+        const itemsPerPage = 4;
+
+        function showSection(sectionId) {
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            document.getElementById(sectionId).classList.remove('hidden');
+            if (sectionId === 'departement-list-section') {
+                fetchDepartements();
+            }
+        }
+
+        async function fetchDepartements(filter = '') {
+            try {
+                const response = await fetch('/departement');
+                const departements = await response.json();
+                const filtered = filter
+                    ? departements.filter(dep => dep.nom.toLowerCase().includes(filter.toLowerCase()))
+                    : departements;
+                const startIndex = (currentPage - 1) * itemsPerPage;
+                const paginatedDepartements = filtered.slice(startIndex, startIndex + itemsPerPage);
+                const tbody = document.getElementById('departement-table-body');
+                tbody.innerHTML = paginatedDepartements.map(dep => `
+                    <tr>
+                        <td class="border px-4 py-2">${dep.id}</td>
+                        <td class="border px-4 py-2">${dep.nom}</td>
+                        <td class="border px-4 py-2">${dep.localisation}</td>
+                        <td class="border px-4 py-2">
+                            <button class="text-white bg-green-500 px-4 py-2 rounded hover:bg-green-600  " onclick="editDep(${dep.id})">Modifier</button>
+                            <button class="text-white bg-green-500 px-4 py-2 rounded hover:bg-green-600 " onclick="deleteDepartement(${dep.id})">Supprimer</button>
+                        </td>
+                    </tr>
+                `).join('');
+                renderPagination(filtered.length);
+            } catch (error) {
+                console.error('Erreur de récupération:', error);
+            }
+        }
+
+        function renderPagination(totalItems) {
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            const paginationDiv = document.getElementById('pagination');
+            paginationDiv.innerHTML = '';
+            for (let i = 1; i <= totalPages; i++) {
+                const button = document.createElement('button');
+                button.textContent = i;
+                button.className = `pagination-button border border-green-500 text-white-500 px-4 py-2 rounded-lg hover:bg-green-50 ${
+                    i === currentPage ? 'bg-green-500 text-white hover:text-black' : ''
+                }`;
+                button.addEventListener('click', () => {
+                    currentPage = i;
+                    fetchDepartements(document.getElementById('departmentFilter').value);
+                });
+                paginationDiv.appendChild(button);
+            }
+        }
+
+        async function deleteDepartement(id) {
+            try {
+                const response = await fetch(`/departement/${id}`, { method: 'DELETE' });
+                if (response.ok) {
+                    alert('Département supprimé');
+                    fetchDepartements();
+                } else {
+                    alert('Erreur lors de la suppression');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+
+        async function addDepartement() {
+            try {
+                const idInput = document.getElementById('id');
+                const nomInput = document.getElementById('nom');
+                const localisationInput = document.getElementById('localisation');
+        
+                const id = parseInt(idInput.value);
+                const nom = nomInput.value;
+                const localisation = localisationInput.value;
+        
+                // Vérification de l'existence de l'ID
+                const response = await fetch('/departement');
+                const departements = await response.json();
+                const idExists = departements.some(dep => dep.id === id);
+        
+                if (idExists) {
+                    alert('Le matricule est déjà utilisé. Veuillez en choisir un autre.');
+                    return;
+                }
+        
+                // Ajout du département
+                const newDep = { id, nom, localisation };
+                const addResponse = await fetch('/departement', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newDep)
+                });
+        
+                if (addResponse.ok) {
+                    alert('Département ajouté avec succès');
+                    // Réinitialiser les champs du formulaire
+                    idInput.value = '';
+                    nomInput.value = '';
+                    localisationInput.value = '';
+                    // Retour à la liste des départements
+                    showSection('departement-list-section');
+                    fetchDepartements();
+                } else {
+                    alert('Erreur lors de l\'ajout du département');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+        
+        async function editDep(id) {
+            currentId = id;
+            showSection('edit-departement-section');
+            const response = await fetch(`/departement/${id}`);
+            const dep = await response.json();
+            document.getElementById('edit-id').value = dep.id;
+            document.getElementById('edit-nom').value = dep.nom;
+            document.getElementById('edit-localisation').value = dep.localisation;
+        }
+
+        async function updateDep() {
+            try {
+                const updatedDep = {
+                    nom: document.getElementById('edit-nom').value,
+                    localisation: document.getElementById('edit-localisation').value
+                };
+                const response = await fetch(`/departement/${currentId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updatedDep)
+                });
+                if (response.ok) {
+                    alert('Département mis à jour');
+                    showSection('departement-list-section');
+                    fetchDepartements();
+                } else {
+                    alert('Erreur lors de la mise à jour');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+
+        async function displayDepartmentChart() {
+            try {
+                const response = await fetch('/departement');
+                const departements = await response.json();
+                const labels = departements.map(dep => dep.nom);
+                const counts = await Promise.all(departements.map(async dep => {
+                    const res = await fetch(`/employe?departement=${dep.id}`);
+                    return (await res.json()).length;
+                }));
+                new Chart(document.getElementById('departmentChart'), {
+                    type: 'pie',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data: counts,
+                            backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40']
+                        }]
+                    }
+                });
+            } catch (error) {
+                console.error('Erreur:', error);
+            }
+        }
+        async function downloadDepartementsExcel() {
+            try {
+                // Récupérer les données des départements
+                const response = await fetch('/departement');
+                const departements = await response.json();
+        
+                // Préparer les données pour le fichier Excel
+                const data = departements.map(dep => ({
+                    ID: dep.id,
+                    Nom: dep.nom,
+                    Localisation: dep.localisation
+                }));
+        
+                // Créer une feuille de calcul
+                const ws = XLSX.utils.json_to_sheet(data);
+        
+                // Créer un nouveau classeur et ajouter la feuille de calcul
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Départements');
+        
+                // Générer le fichier Excel et le télécharger
+                XLSX.writeFile(wb, 'departements.xlsx');
+            } catch (error) {
+                console.error('Erreur lors du téléchargement des départements:', error);
+                alert('Erreur lors du téléchargement des départements');
+            }
+        }
+
+        window.onload = () => {
+            fetchDepartements();
+            displayDepartmentChart();
+        };
+    </script>
+</body>
+</html>

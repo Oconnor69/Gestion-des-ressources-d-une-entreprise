@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+   
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f4f7fa;
+            padding-top: 20px;
+        }
+
+        .sidebar {
+            width: 250px;
+            background-color: #343a40;
+            color: white;
+            height: 100vh;
+            padding-top: 30px;
+            position: fixed; /* Pour maintenir la barre latérale fixe */
+            left: 0;
+            top: 0;
+            
+           
+        }
+
+        .sidebar a {
+            padding: 15px;
+            text-decoration: none;
+            color: white;
+            display: block;
+            font-size: 16px;
+            position: relative;
+            bottom: 20px;
+           
+            
+        }
+
+        .sidebar a:hover {
+            background-color: #495057;
+            width: 220px;
+        }
+
+        .main {
+            margin-left: 250px;
+            padding: 20px;
+           
+            overflow: auto; /* Ajoute une barre de défilement si le contenu dépasse */
+        }
+
+        #summary {
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        #summary h2 {
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        .card-container {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+
+        .card {
+            width: 22%;
+            margin: 10px;
+        }
+
+        .card-body {
+            text-align: center;
+        }
+
+        .card-header {
+            background-color: #000000;
+            color: white;
+            font-size: 20px;
+            padding: 10px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .card-footer {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .card-text {
+            font-size: 30px;
+            font-weight: bold;
+        }
+
+        .card:hover {
+            box-shadow: 0px 8px 12px rgba(0, 0, 0, 0.1);
+            transform: translateY(-5px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card-headertab {
+            background-color: #000000;
+            color: white;
+            font-size: 20px;
+            padding: 10px;
+            margin-top: 30px;
+            border-radius: 10px 10px 0 0;
+        }
+        table {
+            width: 100%;
+            margin-top: 10px;
+            border-collapse: collapse;
+        }
+
+        table, th, td {
+            border: 1px solid #ddd;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        @media (max-width: 768px) {
+            .card-container {
+                flex-direction: column;
+            }
+
+            .card {
+                width: 100%;
+                margin: 10px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar bg-gray-800 text-white h-screen w-64 fixed flex flex-col justify-center">
+        <a href="/home" class="as block p-4 hover:bg-gray-700">Accueil</a>
+        <a href="/employedash" class="as block p-4 hover:bg-gray-700">Employés</a>
+        <a href="/depardash" class="as block p-4 hover:bg-gray-700">Départements</a>
+        <a href="/Absdash" class="as block p-4 hover:bg-gray-700">Absences</a>
+        <a href="/Congedash" class="as block p-4 hover:bg-gray-700">Congés</a>
+        <a href="/Equipdash" class="as block p-4 hover:bg-gray-700">Équipements</a>
+        <a href="/" class="as block p-4 hover:bg-gray-700">Déconnexion</a>
+    </div>
+
+    <div class="main">
+        <div id="summary">
+            <h2>Résumé</h2>
+            <div class="card-container">
+                <div class="card">
+                    <div class="card-header">Départements</div>
+                    <div class="card-body">
+                        <p class="card-text" id="total-departements">0</p>
+                    </div>
+                    <div class="card-footer">Total</div>
+                </div>
+                <div class="card">
+                    <div class="card-header">Employés</div>
+                    <div class="card-body">
+                        <p class="card-text" id="total-employes">0</p>
+                    </div>
+                    <div class="card-footer">Total</div>
+                </div>
+                <div class="card">
+                    <div class="card-header">Absences</div>
+                    <div class="card-body">
+                        <p class="card-text" id="total-absences">0</p>
+                    </div>
+                    <div class="card-footer">Total</div>
+                </div>
+                <div class="card">
+                    <div class="card-header">Congés</div>
+                    <div class="card-body">
+                        <p class="card-text" id="total-conges">0</p>
+                    </div>
+                    <div class="card-footer">Total</div>
+                </div>
+                <div class="card">
+                    <div class="card-header">Equipements</div>
+                    <div class="card-body">
+                        <p class="card-text" id="total-equips">0</p>
+                    </div>
+                    <div class="card-footer">Total</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Employee Table -->
+        <div id="employee-table" class="cardtab">
+            <div class="card-headertab">Derniers Employés</div>
+            <div class="card-body">
+                <table id="employees">
+                    <thead>
+                        <tr>
+                            <th>Matricule</th>
+                            <th>Nom</th>
+                            <th>Prenom</th>
+                            <th>Salaire</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                       
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script for Bootstrap JS and dependencies -->
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.2/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                const deptResponse = await fetch('/departement');
+                const departments = await deptResponse.json();
+                const totalDepartments = departments.length;
+    
+                const empResponse = await fetch('/employe');
+                const employees = await empResponse.json();
+                const totalEmployees = employees.length;
+    
+                const absResponse = await fetch('/absence');
+                const absences = await absResponse.json();
+                const totalAbsence = absences.length;
+    
+                const congResponse = await fetch('/conge');
+                const conges = await congResponse.json();
+                const totalConge = conges.length;
+    
+                const equiResponse = await fetch('/equipement');
+                const equips = await equiResponse.json();
+                const totalEquips = equips.length;
+    
+                // Update the text content of summary data elements
+                document.getElementById('total-departements').textContent = totalDepartments;
+                document.getElementById('total-employes').textContent = totalEmployees;
+                document.getElementById('total-absences').textContent = totalAbsence;
+                document.getElementById('total-conges').textContent = totalConge;
+                document.getElementById('total-equips').textContent = totalEquips;
+    
+                // Fetch last 4 employees
+                const lastEmployees = employees.slice(-4);
+                const employeesTable = document.getElementById('employees').getElementsByTagName('tbody')[0];
+                lastEmployees.forEach(employee => {
+                    const row = employeesTable.insertRow();
+                    row.innerHTML = `
+                        <td>${employee.matricule}</td>
+                        <td>${employee.nom}</td>
+                        <td>${employee.prenom}</td>
+                        <td>${employee.salaire}</td>
+                    `;
+                });
+            } catch (error) {
+                console.error('Erreur lors de la récupération des données de résumé:', error);
+            }
+        });
+    </script>
+    
+</body>
+</html>
